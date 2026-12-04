@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cờ Vua Vẽ Tay — Bút Bi</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="notebook-bg">
+    <!-- Top Bar -->
+    <header class="hud-top">
+      <div class="hud-brand">
+        <span class="brand-icon">♞</span>
+        <div>
+          <h1>Cờ Vua Vẽ Tay</h1>
+          <span id="mode-badge" class="mode-badge">Chơi với máy (Vừa)</span>
+        </div>
+      </div>
+
+      <div class="hud-turn-card">
+        <div class="player-pill player-w active" id="pill-w">
+          <span class="ink-dot ink-w"></span>
+          <span id="label-w">Trắng (Bút xanh)</span>
+        </div>
+        <span class="vs-sep">vs</span>
+        <div class="player-pill player-b" id="pill-b">
+          <span id="label-b">Đen (Bút đỏ)</span>
+          <span class="ink-dot ink-b"></span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <a class="btn btn-ghost" href="../" style="text-decoration:none;">🏠 Trang chủ</a>
+        <button class="btn btn-ghost" id="btn-undo" title="Đi lại (Undo)">↩️ Đi lại</button>
+        <button class="btn btn-ghost" id="btn-flip" title="Xoay bàn cờ">🔄 Xoay</button>
+        <button class="btn btn-ghost" id="btn-sound" title="Âm thanh">🔊</button>
+        <button class="btn btn-primary" id="btn-modes">🎮 Chế độ chơi</button>
+      </div>
+    </header>
+
+    <div id="online-banner" class="online-banner hidden">
+      <span id="online-status-text">Đang kết nối...</span>
+      <button id="btn-cancel-online" class="btn btn-sm btn-danger">Hủy</button>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="arena">
+      <!-- Left: Captured pieces & Status -->
+      <aside class="side-panel left-panel">
+        <div class="paper-card">
+          <h3>Quân đã ăn</h3>
+          <div class="captured-group">
+            <span class="cap-label">Trắng ăn được:</span>
+            <div id="captured-w" class="captured-list"></div>
+          </div>
+          <div class="captured-group">
+            <span class="cap-label">Đen ăn được:</span>
+            <div id="captured-b" class="captured-list"></div>
+          </div>
+        </div>
+        <div id="check-banner" class="check-banner hidden">⚠️ CHIẾU TƯỚNG!</div>
+      </aside>
+
+      <!-- Center: Hand-Drawn Ballpoint Chessboard -->
+      <section class="board-stage">
+        <div class="board-wrapper" id="board-wrapper">
+          <svg id="board-art" class="board-art" viewBox="0 0 680 680" aria-hidden="true"></svg>
+          <div id="squares-grid" class="squares-grid"></div>
+        </div>
+      </section>
+
+      <!-- Right: Hand-written Notation Sheet -->
+      <aside class="side-panel right-panel">
+        <div class="paper-card history-card">
+          <div class="history-header">
+            <h3>Biên bản ván đấu</h3>
+            <button id="btn-restart" class="btn btn-sm btn-outline">Ván mới</button>
+          </div>
+          <ol id="move-history" class="move-history"></ol>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Promotion Modal -->
+  <div id="promo-modal" class="modal-backdrop hidden">
+    <div class="modal-card promo-card">
+      <h3>Phong cấp quân Tốt</h3>
+      <p>Chọn quân cờ muốn vẽ thay thế:</p>
+      <div id="promo-choices" class="promo-choices"></div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="end-modal" class="modal-backdrop hidden">
+    <div class="modal-card end-card">
+      <div class="end-badge" id="end-badge">🏆</div>
+      <h2 id="end-title">Chiếu hết!</h2>
+      <p id="end-subtitle">Quân Trắng chiến thắng</p>
+      <div class="modal-actions">
+        <button id="btn-play-again" class="btn btn-primary">✏️ Ván mới</button>
+        <button id="btn-review-end" class="btn btn-ghost">🔍 Xem lại bàn cờ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode Selection Modal -->
+  <div id="mode-modal" class="modal-backdrop">
+    <div class="modal-card mode-card">
+      <div class="modal-header">
+        <h2>Cờ Vua Vẽ Tay — Chọn chế độ</h2>
+        <button id="btn-close-mode" class="btn-close">✕</button>
+      </div>
+      <div class="mode-grid">
+        <div class="mode-option">
+          <div class="mode-icon">🤖</div>
+          <h3>Chơi với máy (AI)</h3>
+          <p>Đấu trí với máy ở 3 cấp độ</p>
+          <div class="ai-levels">
+            <button class="btn btn-sm btn-outline ai-diff" data-diff="easy">Dễ</button>
+            <button class="btn btn-sm btn-outline ai-diff active" data-diff="medium">Vừa</button>
+            <button class="btn btn-sm btn-outline ai-diff" data-diff="hard">Khó</button>
+          </div>
+          <button id="btn-start-ai" class="btn btn-primary btn-full">Bắt đầu</button>
+        </div>
+
+        <div class="mode-option">
+          <div class="mode-icon">👥</div>
+          <h3>Chơi Local (2 người)</h3>
+          <p>2 người chơi luân phiên trên cùng máy</p>
+          <button id="btn-start-local" class="btn btn-primary btn-full">Chơi ngay</button>
+        </div>
+
+        <div class="mode-option">
+          <div class="mode-icon">🌐</div>
+          <h3>Online: Ghép ngẫu nhiên</h3>
+          <p>Tìm đối thủ ngẫu nhiên trực tuyến</p>
+          <button id="btn-start-random" class="btn btn-primary btn-full">Tìm đối thủ</button>
+        </div>
+
+        <div class="mode-option">
+          <div class="mode-icon">🔗</div>
+          <h3>Online: Mời bạn bè</h3>
+          <p>Tạo phòng lấy link mời hoặc nhập mã</p>
+          <button id="btn-create-room" class="btn btn-primary btn-full">Tạo phòng mới</button>
+          <div class="join-row">
+            <input id="input-room-code" type="text" maxlength="8" placeholder="Mã phòng..." />
+            <button id="btn-join-room" class="btn btn-outline">Vào</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="invite-box" class="invite-box hidden">
+        <div class="invite-info">
+          <span>Mã phòng: <strong id="invite-code">------</strong></span>
+          <span class="invite-sub">Gửi link này cho bạn bè để cùng vào bàn cờ:</span>
+        </div>
+        <div class="invite-link-row">
+          <input id="invite-link-input" type="text" readonly />
+          <button id="btn-copy-link" class="btn btn-primary btn-sm">📋 Sao chép</button>
+        </div>
+      </div>
+
+      <div id="mode-error" class="mode-error hidden"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

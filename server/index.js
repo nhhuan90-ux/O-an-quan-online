@@ -8,6 +8,7 @@ import GameManager from './game/GameManager.js';
 import Matchmaker from './matchmaking/Matchmaker.js';
 import fs from 'fs/promises';
 import { existsSync } from 'fs';
+import { attachBoardWsHub } from './boardWsHub.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,6 +17,7 @@ const app = express();
 app.use(compression());
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
+  destroyUpgrade: false,
   cors: {
     origin: "*",
     methods: ["GET", "POST"]
@@ -29,6 +31,9 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, '../public'), {
   maxAge: '1d',
   setHeaders: (res, filepath) => {
+    if (filepath.endsWith('.glb')) {
+      res.setHeader('Content-Type', 'model/gltf-binary');
+    }
     // Check if file is inside the assets directory
     if (filepath.replace(/\\/g, '/').includes('be-ca-thuy-sinh/assets/')) {
       if (process.env.NODE_ENV === 'production') {
@@ -196,6 +201,8 @@ io.on('connection', (socket) => {
     gameManager.handleDisconnect(socket.playerId);
   });
 });
+
+attachBoardWsHub(httpServer);
 
 httpServer.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cờ Caro Việt Nam — Vở Ô Ly</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="caro-canvas"></canvas>
+
+  <!-- Top HUD -->
+  <header class="hud-top">
+    <div class="hud-brand">
+      <span class="brand-icon">✏️</span>
+      <div>
+        <h1>Cờ Caro Việt Nam</h1>
+        <span id="mode-badge" class="mode-badge">Chơi với máy (Khó)</span>
+      </div>
+    </div>
+
+    <div class="hud-turn-card" id="turn-card">
+      <div class="player-pill player-x active" id="pill-x">
+        <span class="sym-x">X</span>
+        <span id="label-x">Người chơi X</span>
+        <span class="score-num" id="score-x">0</span>
+      </div>
+      <div class="vs-sep">:</div>
+      <div class="player-pill player-o" id="pill-o">
+        <span class="score-num" id="score-o">0</span>
+        <span id="label-o">Máy (AI)</span>
+        <span class="sym-o">O</span>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <a class="btn btn-ghost" href="../" style="text-decoration:none;">🏠 Trang chủ</a>
+      <button class="btn btn-ghost" id="btn-rules" title="Luật chơi">📜 Luật</button>
+      <button class="btn btn-ghost" id="btn-sound" title="Bật/tắt âm thanh">🔊</button>
+      <button class="btn btn-primary" id="btn-modes">🎮 Chế độ chơi</button>
+    </div>
+  </header>
+
+  <!-- Online Status Banner (shown when waiting or in room) -->
+  <div id="online-banner" class="online-banner hidden">
+    <span id="online-status-text">Đang kết nối...</span>
+    <button id="btn-cancel-online" class="btn btn-sm btn-danger">Hủy</button>
+  </div>
+
+  <!-- Bottom Camera Controls -->
+  <div class="hud-bottom">
+    <div class="camera-controls">
+      <button class="btn-icon" id="btn-zoom-out" title="Thu nhỏ (Zoom out)">−</button>
+      <span id="zoom-label" class="zoom-label">100%</span>
+      <button class="btn-icon" id="btn-zoom-in" title="Phóng to (Zoom in)">+</button>
+      <div class="divider"></div>
+      <button class="btn btn-sm btn-ghost" id="btn-recenter" title="Quay về ván hiện tại">🎯 Ván hiện tại</button>
+      <span class="games-count" id="games-count">Ván #1</span>
+    </div>
+    <div class="controls-hint">
+      Cuộn chuột: Zoom in/out • Giữ chuột giữa: Di chuyển xem lại các ván cũ
+    </div>
+  </div>
+
+  <!-- Winner Popup -->
+  <div id="win-modal" class="modal-backdrop hidden">
+    <div class="modal-card win-card">
+      <div class="win-badge" id="win-badge">🏆</div>
+      <h2 id="win-title">Người chơi X thắng!</h2>
+      <p id="win-subtitle">4 ô liên tiếp không bị chặn</p>
+      <div id="rematch-wait-note" class="rematch-note hidden">
+        Đã gửi lời mời ván mới, đang chờ đối thủ đồng ý...
+      </div>
+      <div class="modal-actions">
+        <button id="btn-new-adjacent" class="btn btn-primary">
+          ➡️ Ván mới (sang bên cạnh)
+        </button>
+        <button id="btn-review-board" class="btn btn-ghost">
+          🔍 Xem lại ván đấu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode Selection Modal -->
+  <div id="mode-modal" class="modal-backdrop">
+    <div class="modal-card mode-card">
+      <div class="modal-header">
+        <h2>Chọn chế độ chơi</h2>
+        <button id="btn-close-mode" class="btn-close">✕</button>
+      </div>
+
+      <div class="mode-grid">
+        <!-- Mode 1: AI -->
+        <div class="mode-option" id="opt-ai">
+          <div class="mode-icon">🤖</div>
+          <h3>Chơi với máy</h3>
+          <p>Đấu trí với AI hiểu luật Caro Việt Nam</p>
+          <div class="ai-levels">
+            <button class="btn btn-sm btn-outline ai-diff" data-diff="easy">Dễ</button>
+            <button class="btn btn-sm btn-outline ai-diff active" data-diff="hard">Khó</button>
+            <button class="btn btn-sm btn-outline ai-diff" data-diff="medium">Vừa</button>
+          </div>
+          <button id="btn-start-ai" class="btn btn-primary btn-full">Bắt đầu</button>
+        </div>
+
+        <!-- Mode 2: Local -->
+        <div class="mode-option" id="opt-local">
+          <div class="mode-icon">👥</div>
+          <h3>Chơi Local</h3>
+          <p>2 người cùng chơi trên 1 máy (X xanh &amp; O đỏ)</p>
+          <button id="btn-start-local" class="btn btn-primary btn-full">Chơi ngay</button>
+        </div>
+
+        <!-- Mode 3: Online Random -->
+        <div class="mode-option" id="opt-random">
+          <div class="mode-icon">🌐</div>
+          <h3>Online: Ghép ngẫu nhiên</h3>
+          <p>Tìm đối thủ ngẫu nhiên đang trực tuyến</p>
+          <button id="btn-start-random" class="btn btn-primary btn-full">Tìm đối thủ</button>
+        </div>
+
+        <!-- Mode 4: Online Invite -->
+        <div class="mode-option" id="opt-invite">
+          <div class="mode-icon">🔗</div>
+          <h3>Online: Mời bạn bè</h3>
+          <p>Tạo phòng lấy link mời hoặc nhập mã phòng</p>
+          <button id="btn-create-room" class="btn btn-primary btn-full">Tạo phòng mới</button>
+          <div class="join-row">
+            <input id="input-room-code" type="text" maxlength="8" placeholder="Mã phòng..." />
+            <button id="btn-join-room" class="btn btn-outline">Vào</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Invite Room Waiting Box -->
+      <div id="invite-box" class="invite-box hidden">
+        <div class="invite-info">
+          <span>Mã phòng của bạn: <strong id="invite-code">------</strong></span>
+          <span class="invite-sub">Gửi mã hoặc link dưới đây cho bạn bè để cùng chơi:</span>
+        </div>
+        <div class="invite-link-row">
+          <input id="invite-link-input" type="text" readonly />
+          <button id="btn-copy-link" class="btn btn-primary btn-sm">📋 Sao chép</button>
+        </div>
+      </div>
+
+      <div id="mode-error" class="mode-error hidden"></div>
+    </div>
+  </div>
+
+  <!-- Rules Modal -->
+  <div id="rules-modal" class="modal-backdrop hidden">
+    <div class="modal-card rules-card">
+      <div class="modal-header">
+        <h2>Luật Cờ Caro Việt Nam</h2>
+        <button id="btn-close-rules" class="btn-close">✕</button>
+      </div>
+      <ul class="rules-list">
+        <li><strong class="sym-x">X (Bút xanh)</strong> đi trước, <strong class="sym-o">O (Bút đỏ)</strong> đi sau.</li>
+        <li><strong>Thắng với 4 ô liên tiếp:</strong> nếu <strong>không bị chặn</strong> đầu nào.</li>
+        <li><strong>Thắng với 5 ô liên tiếp:</strong> nếu chỉ bị <strong>chặn tối đa 1 đầu</strong>.</li>
+        <li><strong>Chặn 2 đầu không tính:</strong> dù đủ 4 hay 5 ô nhưng bị quân đối thủ chặn cả 2 đầu thì <strong>không thắng</strong>.</li>
+        <li><strong>Vở ô ly vô tận:</strong> Khi hết ván, ván đấu sẽ được khoanh tròn lại và chuyển sang ô trống bên cạnh để chơi ván mới.</li>
+        <li><strong>Xem lại ván cũ:</strong> Cuộn chuột để Zoom in/out, giữ <strong>chuột giữa</strong> kéo để di chuyển khắp trang giấy!</li>
+      </ul>
+      <div class="modal-actions">
+        <button id="btn-ok-rules" class="btn btn-primary">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

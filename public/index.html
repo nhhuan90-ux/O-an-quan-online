@@ -182,6 +182,18 @@
       --card-hover-border: var(--color-classic);
     }
 
+    .card-monopoly {
+      --card-hover-border: #3E8073;
+    }
+
+    .card-caro {
+      --card-hover-border: #2563EB;
+    }
+
+    .card-chess {
+      --card-hover-border: #D97706;
+    }
+
     .game-icon-wrapper {
       width: 100px;
       height: 100px;
@@ -227,6 +239,21 @@
     .bg-classic {
       background: var(--color-classic-bg);
       color: var(--color-classic);
+    }
+
+    .bg-monopoly {
+      background: #E4F5EE;
+      color: #2E7A60;
+    }
+
+    .bg-caro {
+      background: #E8F0FE;
+      color: #2563EB;
+    }
+
+    .bg-chess {
+      background: #FEF3C7;
+      color: #B45309;
     }
 
     .game-name {
@@ -275,6 +302,21 @@
     .tag-classic {
       background: rgba(255, 152, 0, 0.22);
       color: #E65100;
+    }
+
+    .tag-monopoly {
+      background: rgba(62, 128, 115, 0.18);
+      color: #256155;
+    }
+
+    .tag-caro {
+      background: rgba(37, 99, 235, 0.16);
+      color: #1D4ED8;
+    }
+
+    .tag-chess {
+      background: rgba(217, 119, 6, 0.18);
+      color: #B45309;
     }
 
     .game-desc {
@@ -353,6 +395,33 @@
     .btn-classic:hover {
       background: #E65100;
       box-shadow: 0 6px 20px rgba(255, 152, 0, 0.4);
+    }
+
+    .btn-monopoly {
+      background: #3E8073;
+      color: white;
+    }
+    .btn-monopoly:hover {
+      background: #2D665B;
+      box-shadow: 0 6px 20px rgba(62, 128, 115, 0.4);
+    }
+
+    .btn-caro {
+      background: #2563EB;
+      color: white;
+    }
+    .btn-caro:hover {
+      background: #1D4ED8;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4);
+    }
+
+    .btn-chess {
+      background: #D97706;
+      color: white;
+    }
+    .btn-chess:hover {
+      background: #B45309;
+      box-shadow: 0 6px 20px rgba(217, 119, 6, 0.4);
     }
 
     /* Footer */
@@ -451,6 +520,33 @@
         <span class="game-tag tag-classic">Sắp Xếp & Di Chuyển</span>
         <p class="game-desc">Thử thách trí óc với hai trò chơi kinh điển: Phân loại nước màu trong ống nghiệm và di chuyển đĩa Tháp Hà Nội!</p>
         <button class="btn-play btn-classic">Chơi Ngay 🎮</button>
+      </div>
+
+      <!-- Game Card 7: Cờ Tỷ Phú 3D -->
+      <div class="game-card card-monopoly" onclick="location.href='co-ty-phu-3d/'">
+        <div class="game-icon-wrapper bg-monopoly">🏘️</div>
+        <h2 class="game-name">Cờ Tỷ Phú 3D</h2>
+        <span class="game-tag tag-monopoly">Chiến Thuật 3D · Chia Đội</span>
+        <p class="game-desc">Xây nhà phố cổ Hà Nội, Hội An, Đà Lạt... cùng xe chạy & công trình 3D xoay góc nhìn tự do. Chơi đơn hoặc đấu đội!</p>
+        <button class="btn-play btn-monopoly">Chơi Ngay 🎲</button>
+      </div>
+
+      <!-- Game Card 8: Cờ Caro Việt Nam -->
+      <div class="game-card card-caro" onclick="location.href='caro-viet-nam/'">
+        <div class="game-icon-wrapper bg-caro">⭕</div>
+        <h2 class="game-name">Cờ Caro Việt Nam</h2>
+        <span class="game-tag tag-caro">Đấu Online · Chơi Với Máy</span>
+        <p class="game-desc">Bàn vở ô ly quen thuộc thời học sinh với luật chặn 2 đầu chuẩn Việt Nam. Ghép ngẫu nhiên, tạo phòng hoặc đấu AI!</p>
+        <button class="btn-play btn-caro">Chơi Ngay ✏️</button>
+      </div>
+
+      <!-- Game Card 9: Cờ Vua Vẽ Tay -->
+      <div class="game-card card-chess" onclick="location.href='co-vua-ve-tay/'">
+        <div class="game-icon-wrapper bg-chess">♟️</div>
+        <h2 class="game-name">Cờ Vua Vẽ Tay</h2>
+        <span class="game-tag tag-chess">Đấu Online · AI 3 Cấp Độ</span>
+        <p class="game-desc">Cờ vua chuẩn FIDE phong cách vẽ tay mực bi trên giấy ô ly. Đấu trực tuyến cùng bạn bè hoặc thử sức với AI 3 cấp độ!</p>
+        <button class="btn-play btn-chess">Chơi Ngay 👑</button>
       </div>
     </div>
 
