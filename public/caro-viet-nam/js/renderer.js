@@ -17,22 +17,22 @@ export class CaroRenderer {
     this.width = window.innerWidth;
     this.height = window.innerHeight;
 
-    // Hand animation states (in screen coordinates)
+    // Hand fly-in states (hidden off-screen by default; appear only while drawing a move)
     this.leftHand = {
-      x: 120,
-      y: this.height - 90,
-      targetX: 120,
-      targetY: this.height - 90,
-      lift: 0, // 0 = resting, 1 = pressing down to draw
-      angle: 0,
+      x: -160,
+      y: this.height + 120,
+      lift: 0,
+      alpha: 0,
+      retreatX: -160,
+      retreatY: this.height + 120,
     };
     this.rightHand = {
-      x: this.width - 120,
-      y: this.height - 90,
-      targetX: this.width - 120,
-      targetY: this.height - 90,
+      x: this.width + 160,
+      y: this.height + 120,
       lift: 0,
-      angle: 0,
+      alpha: 0,
+      retreatX: this.width + 160,
+      retreatY: this.height + 120,
     };
 
     // Load vector hands extracted from EPS
@@ -616,29 +616,21 @@ export class CaroRenderer {
   }
 
   _updateAndDrawHands(state, dt) {
-    const { camera, currentGame, hoverCell, activePlayer, canInteract, isPanning } = state;
-    const { width, height } = this;
+    const { camera, currentGame } = state;
 
-    // Default resting positions (compact on phones so pens don't cover the board)
-    const isCompact = width < 720;
-    const restLeftX = isCompact ? Math.max(44, width * 0.14) : Math.max(220, width * 0.22);
-    const restLeftY = isCompact ? height - 42 : height - 85;
-    const restRightX = isCompact ? Math.min(width - 44, width * 0.86) : Math.min(width - 220, width * 0.78);
-    const restRightY = isCompact ? height - 42 : height - 85;
-
-    let leftTargetX = restLeftX;
-    let leftTargetY = restLeftY;
-    let leftLift = 0;
-
-    let rightTargetX = restRightX;
-    let rightTargetY = restRightY;
-    let rightLift = 0;
-
-    // Check if a move is currently animating
     const moves = currentGame ? currentGame.moves : [];
     const lastMove = moves.length > 0 ? moves[moves.length - 1] : null;
+    const isAnimating = Boolean(
+      lastMove && lastMove.animProgress !== undefined && lastMove.animProgress < 1
+    );
 
-    if (lastMove && lastMove.animProgress !== undefined && lastMove.animProgress < 1) {
+    const drawingLeft = isAnimating && lastMove.player === 'X';
+    const drawingRight = isAnimating && lastMove.player === 'O';
+
+    const enterSpeed = Math.min(1, dt * 28);
+    const exitSpeed = Math.min(1, dt * 12);
+
+    if (drawingLeft) {
       const tipWorld = this.getSymbolPenTipWorld(
         lastMove.col,
         lastMove.row,
@@ -646,49 +638,58 @@ export class CaroRenderer {
         lastMove.animProgress
       );
       const tipScreen = this.worldToScreen(tipWorld.x, tipWorld.y, camera);
-      if (lastMove.player === 'X') {
-        leftTargetX = tipScreen.x;
-        leftTargetY = tipScreen.y;
-        leftLift = 1;
-      } else {
-        rightTargetX = tipScreen.x;
-        rightTargetY = tipScreen.y;
-        rightLift = 1;
+      if (this.leftHand.alpha < 0.05) {
+        this.leftHand.x = tipScreen.x - 150;
+        this.leftHand.y = tipScreen.y + 85;
       }
-    } else if (hoverCell && canInteract && !isPanning && currentGame && !currentGame.finished) {
-      // Subtle hover anticipation: active hand moves slightly closer (offset so it never blocks cursor)
-      const hoverScreen = this.worldToScreen(
-        (hoverCell.col + 0.5) * CELL_SIZE,
-        (hoverCell.row + 0.5) * CELL_SIZE,
-        camera
-      );
-      if (activePlayer === 'X') {
-        leftTargetX = hoverScreen.x - 42;
-        leftTargetY = hoverScreen.y + 38;
-        leftLift = 0.35;
-      } else {
-        rightTargetX = hoverScreen.x + 42;
-        rightTargetY = hoverScreen.y + 38;
-        rightLift = 0.35;
-      }
+      this.leftHand.retreatX = tipScreen.x - 170;
+      this.leftHand.retreatY = tipScreen.y + 95;
+      this.leftHand.x += (tipScreen.x - this.leftHand.x) * enterSpeed;
+      this.leftHand.y += (tipScreen.y - this.leftHand.y) * enterSpeed;
+      this.leftHand.lift = 1;
+      this.leftHand.alpha = Math.min(1, this.leftHand.alpha + dt * 12);
+    } else {
+      this.leftHand.x += (this.leftHand.retreatX - this.leftHand.x) * exitSpeed;
+      this.leftHand.y += (this.leftHand.retreatY - this.leftHand.y) * exitSpeed;
+      this.leftHand.lift = Math.max(0, this.leftHand.lift - dt * 8);
+      this.leftHand.alpha = Math.max(0, this.leftHand.alpha - dt * 5.5);
     }
 
-    // Smooth exponential damping
-    const speed = Math.min(1, dt * 16);
-    this.leftHand.x += (leftTargetX - this.leftHand.x) * speed;
-    this.leftHand.y += (leftTargetY - this.leftHand.y) * speed;
-    this.leftHand.lift += (leftLift - this.leftHand.lift) * speed;
+    if (drawingRight) {
+      const tipWorld = this.getSymbolPenTipWorld(
+        lastMove.col,
+        lastMove.row,
+        lastMove.player,
+        lastMove.animProgress
+      );
+      const tipScreen = this.worldToScreen(tipWorld.x, tipWorld.y, camera);
+      if (this.rightHand.alpha < 0.05) {
+        this.rightHand.x = tipScreen.x + 150;
+        this.rightHand.y = tipScreen.y + 85;
+      }
+      this.rightHand.retreatX = tipScreen.x + 170;
+      this.rightHand.retreatY = tipScreen.y + 95;
+      this.rightHand.x += (tipScreen.x - this.rightHand.x) * enterSpeed;
+      this.rightHand.y += (tipScreen.y - this.rightHand.y) * enterSpeed;
+      this.rightHand.lift = 1;
+      this.rightHand.alpha = Math.min(1, this.rightHand.alpha + dt * 12);
+    } else {
+      this.rightHand.x += (this.rightHand.retreatX - this.rightHand.x) * exitSpeed;
+      this.rightHand.y += (this.rightHand.retreatY - this.rightHand.y) * exitSpeed;
+      this.rightHand.lift = Math.max(0, this.rightHand.lift - dt * 8);
+      this.rightHand.alpha = Math.max(0, this.rightHand.alpha - dt * 5.5);
+    }
 
-    this.rightHand.x += (rightTargetX - this.rightHand.x) * speed;
-    this.rightHand.y += (rightTargetY - this.rightHand.y) * speed;
-    this.rightHand.lift += (rightLift - this.rightHand.lift) * speed;
-
-    this._drawLeftHand(this.leftHand.x, this.leftHand.y, this.leftHand.lift);
-    this._drawRightHand(this.rightHand.x, this.rightHand.y, this.rightHand.lift);
+    if (this.leftHand.alpha > 0.01) {
+      this._drawLeftHand(this.leftHand.x, this.leftHand.y, this.leftHand.lift, this.leftHand.alpha);
+    }
+    if (this.rightHand.alpha > 0.01) {
+      this._drawRightHand(this.rightHand.x, this.rightHand.y, this.rightHand.lift, this.rightHand.alpha);
+    }
   }
 
   // Left hand vector illustration (from EPS set) holding pen for X
-  _drawLeftHand(tipX, tipY, lift) {
+  _drawLeftHand(tipX, tipY, lift, alpha = 1) {
     const img = this.leftHandImg;
     if (!img || !img.complete || img.naturalWidth === 0) return;
 
@@ -699,6 +700,7 @@ export class CaroRenderer {
     const tipRatioY = 0.4058;
 
     ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.translate(tipX, tipY);
     const scale = 0.95 + lift * 0.05;
     ctx.scale(scale, scale);
@@ -715,7 +717,7 @@ export class CaroRenderer {
   }
 
   // Right hand vector illustration (mirrored hand_2 with red pen) for O
-  _drawRightHand(tipX, tipY, lift) {
+  _drawRightHand(tipX, tipY, lift, alpha = 1) {
     const img = this.rightHandImg;
     if (!img || !img.complete || img.naturalWidth === 0) return;
 
@@ -726,6 +728,7 @@ export class CaroRenderer {
     const tipRatioY = 0.4058;
 
     ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.translate(tipX, tipY);
     const scale = 0.95 + lift * 0.05;
     ctx.scale(scale, scale);

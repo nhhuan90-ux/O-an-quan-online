@@ -45,8 +45,8 @@ app.use(express.static(path.join(__dirname, '../public'), {
       }
     } else if (filepath.endsWith('.js') || filepath.endsWith('.css')) {
       if (process.env.NODE_ENV === 'production') {
-        // Cache JS and CSS for 1 day in production to optimize bandwidth
-        res.setHeader('Cache-Control', 'public, max-age=86400');
+        // Revalidate JS and CSS on each load in production so mobile/desktop browsers get fresh updates
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       } else {
         // Prevent caching of JS and CSS scripts/styles in development to ensure updates are served immediately
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

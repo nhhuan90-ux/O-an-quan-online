@@ -1,6 +1,6 @@
 import { cellKey, checkWin, getMovesBounds } from './rules.js';
 import { chooseAIMove } from './ai.js';
-import { CaroRenderer, CELL_SIZE } from './renderer.js';
+import { CaroRenderer, CELL_SIZE } from './renderer.js?v=2';
 import { CaroNetwork } from './network.js';
 import { sound } from './sound.js';
 
@@ -409,15 +409,40 @@ const network = new CaroNetwork((msg) => {
 });
 
 // ============================================================================
-// Canvas Input: Click/Tap to Play, Wheel/Pinch to Zoom, Drag/2-Finger to Pan
+// Canvas Input: Unified Pointer Events (Click/Tap, 2-Finger Pinch-Zoom & Pan)
 // ============================================================================
 let panLastX = 0;
 let panLastY = 0;
-let suppressMouseUntil = 0;
+const activeTouchPointers = new Map();
+const touchState = {
+  mode: 'none', // 'none' | 'tap_candidate' | 'pinch_pan'
+  tapStartX: 0,
+  tapStartY: 0,
+  tapMoved: false,
+  pinchDist: 0,
+  pinchMidX: 0,
+  pinchMidY: 0,
+};
 
-function handleBoardTap(clientX, clientY) {
+function toCanvasPoint(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: clientX - rect.left,
+    y: clientY - rect.top,
+  };
+}
+
+function getPairMetrics(p1, p2) {
+  return {
+    dist: Math.hypot(p2.x - p1.x, p2.y - p1.y),
+    midX: (p1.x + p2.x) / 2,
+    midY: (p1.y + p2.y) / 2,
+  };
+}
+
+function handleBoardTap(canvasX, canvasY) {
   if (!canHumanInteract()) return;
-  const cell = renderer.screenToCell(clientX, clientY, state.camera);
+  const cell = renderer.screenToCell(canvasX, canvasY, state.camera);
   if (isCellOccupied(cell.col, cell.row)) return;
 
   // If current game is finished (local/ai), clicking an empty cell starts the next game right there!
@@ -444,164 +469,152 @@ function handleBoardTap(clientX, clientY) {
   }
 }
 
-canvas.addEventListener('mousedown', (e) => {
-  if (performance.now() < suppressMouseUntil) return;
-  // Middle mouse button (1) or Space+Left click -> Pan
-  if (e.button === 1 || (e.button === 0 && state.spacePressed)) {
-    e.preventDefault();
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') {
+    if (e.button === 1 || (e.button === 0 && state.spacePressed)) {
+      e.preventDefault();
+      state.isPanning = true;
+      state.camera.targetX = null;
+      state.camera.targetY = null;
+      panLastX = e.clientX;
+      panLastY = e.clientY;
+      canvas.classList.add('panning');
+      return;
+    }
+
+    if (e.button === 0) {
+      const pt = toCanvasPoint(e.clientX, e.clientY);
+      handleBoardTap(pt.x, pt.y);
+    }
+    return;
+  }
+
+  // Touch / stylus pointer handling
+  e.preventDefault();
+  try {
+    canvas.setPointerCapture(e.pointerId);
+  } catch {
+    // ignore if synthetic pointer
+  }
+  const pt = toCanvasPoint(e.clientX, e.clientY);
+  activeTouchPointers.set(e.pointerId, pt);
+  state.hoverCell = null;
+
+  if (activeTouchPointers.size === 1 && touchState.mode === 'none') {
+    touchState.mode = 'tap_candidate';
+    touchState.tapStartX = pt.x;
+    touchState.tapStartY = pt.y;
+    touchState.tapMoved = false;
+  } else if (activeTouchPointers.size >= 2) {
+    const pts = [...activeTouchPointers.values()];
+    const m = getPairMetrics(pts[0], pts[1]);
+    touchState.mode = 'pinch_pan';
     state.isPanning = true;
     state.camera.targetX = null;
     state.camera.targetY = null;
-    panLastX = e.clientX;
-    panLastY = e.clientY;
-    canvas.classList.add('panning');
-    return;
-  }
-
-  if (e.button === 0) {
-    handleBoardTap(e.clientX, e.clientY);
+    state.camera.targetZoom = null;
+    touchState.pinchDist = m.dist;
+    touchState.pinchMidX = m.midX;
+    touchState.pinchMidY = m.midY;
   }
 });
 
-window.addEventListener('mousemove', (e) => {
-  if (performance.now() < suppressMouseUntil) return;
-  if (state.isPanning) {
-    const dx = e.clientX - panLastX;
-    const dy = e.clientY - panLastY;
-    panLastX = e.clientX;
-    panLastY = e.clientY;
-    state.camera.x -= dx / state.camera.zoom;
-    state.camera.y -= dy / state.camera.zoom;
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') {
+    if (state.isPanning) {
+      const dx = e.clientX - panLastX;
+      const dy = e.clientY - panLastY;
+      panLastX = e.clientX;
+      panLastY = e.clientY;
+      state.camera.x -= dx / state.camera.zoom;
+      state.camera.y -= dy / state.camera.zoom;
+      return;
+    }
+
+    const pt = toCanvasPoint(e.clientX, e.clientY);
+    const cell = renderer.screenToCell(pt.x, pt.y, state.camera);
+    state.hoverCell = isCellOccupied(cell.col, cell.row) ? null : cell;
     return;
   }
 
-  const cell = renderer.screenToCell(e.clientX, e.clientY, state.camera);
-  state.hoverCell = isCellOccupied(cell.col, cell.row) ? null : cell;
-});
+  if (!activeTouchPointers.has(e.pointerId)) return;
+  const pt = toCanvasPoint(e.clientX, e.clientY);
+  activeTouchPointers.set(e.pointerId, pt);
 
-// Touch Controls: 1-finger tap to place mark, 2-finger pinch to zoom & drag to pan
-const touchState = {
-  mode: 'none', // 'none' | 'tap_candidate' | 'pinch_pan'
-  tapStartX: 0,
-  tapStartY: 0,
-  tapMoved: false,
-  pinchDist: 0,
-  pinchMidX: 0,
-  pinchMidY: 0,
-};
-
-function getTouchPairMetrics(t1, t2) {
-  return {
-    dist: Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY),
-    midX: (t1.clientX + t2.clientX) / 2,
-    midY: (t1.clientY + t2.clientY) / 2,
-  };
-}
-
-canvas.addEventListener(
-  'touchstart',
-  (e) => {
-    e.preventDefault();
-    suppressMouseUntil = performance.now() + 650;
-    state.hoverCell = null;
-
-    if (e.touches.length === 1 && touchState.mode === 'none') {
-      touchState.mode = 'tap_candidate';
-      touchState.tapStartX = e.touches[0].clientX;
-      touchState.tapStartY = e.touches[0].clientY;
-      touchState.tapMoved = false;
-    } else if (e.touches.length >= 2) {
+  if (activeTouchPointers.size >= 2) {
+    const pts = [...activeTouchPointers.values()];
+    const m = getPairMetrics(pts[0], pts[1]);
+    if (touchState.mode !== 'pinch_pan' || touchState.pinchDist === 0) {
       touchState.mode = 'pinch_pan';
       state.isPanning = true;
       state.camera.targetX = null;
       state.camera.targetY = null;
       state.camera.targetZoom = null;
-      const m = getTouchPairMetrics(e.touches[0], e.touches[1]);
       touchState.pinchDist = m.dist;
       touchState.pinchMidX = m.midX;
       touchState.pinchMidY = m.midY;
+      return;
     }
-  },
-  { passive: false }
-);
 
-canvas.addEventListener(
-  'touchmove',
-  (e) => {
-    e.preventDefault();
-    suppressMouseUntil = performance.now() + 650;
-
-    if (e.touches.length >= 2) {
-      const m = getTouchPairMetrics(e.touches[0], e.touches[1]);
-      if (touchState.mode !== 'pinch_pan') {
-        touchState.mode = 'pinch_pan';
-        state.isPanning = true;
-        state.camera.targetX = null;
-        state.camera.targetY = null;
-        state.camera.targetZoom = null;
-        touchState.pinchDist = m.dist;
-        touchState.pinchMidX = m.midX;
-        touchState.pinchMidY = m.midY;
-        return;
-      }
-
-      const worldBefore = renderer.screenToWorld(
-        touchState.pinchMidX,
-        touchState.pinchMidY,
-        state.camera
-      );
-      if (touchState.pinchDist > 8 && m.dist > 8) {
-        const scale = m.dist / touchState.pinchDist;
-        state.camera.zoom = Math.max(0.18, Math.min(2.6, state.camera.zoom * scale));
-      }
-      const worldAfter = renderer.screenToWorld(m.midX, m.midY, state.camera);
-      state.camera.x += worldBefore.x - worldAfter.x;
-      state.camera.y += worldBefore.y - worldAfter.y;
-      touchState.pinchDist = m.dist;
-      touchState.pinchMidX = m.midX;
-      touchState.pinchMidY = m.midY;
-      zoomLabel.textContent = `${Math.round(state.camera.zoom * 100)}%`;
-    } else if (e.touches.length === 1 && touchState.mode === 'tap_candidate') {
-      const moved = Math.hypot(
-        e.touches[0].clientX - touchState.tapStartX,
-        e.touches[0].clientY - touchState.tapStartY
-      );
-      if (moved > 12) {
-        touchState.tapMoved = true;
-      }
+    const worldBefore = renderer.screenToWorld(
+      touchState.pinchMidX,
+      touchState.pinchMidY,
+      state.camera
+    );
+    if (touchState.pinchDist > 4 && m.dist > 4) {
+      const scale = m.dist / touchState.pinchDist;
+      state.camera.zoom = Math.max(0.18, Math.min(2.6, state.camera.zoom * scale));
     }
-  },
-  { passive: false }
-);
+    const worldAfter = renderer.screenToWorld(m.midX, m.midY, state.camera);
+    state.camera.x += worldBefore.x - worldAfter.x;
+    state.camera.y += worldBefore.y - worldAfter.y;
+    touchState.pinchDist = m.dist;
+    touchState.pinchMidX = m.midX;
+    touchState.pinchMidY = m.midY;
+    zoomLabel.textContent = `${Math.round(state.camera.zoom * 100)}%`;
+  } else if (activeTouchPointers.size === 1 && touchState.mode === 'tap_candidate') {
+    const moved = Math.hypot(pt.x - touchState.tapStartX, pt.y - touchState.tapStartY);
+    if (moved > 12) {
+      touchState.tapMoved = true;
+    }
+  }
+});
 
-function handleTouchEndOrCancel(e) {
-  suppressMouseUntil = performance.now() + 650;
-  if (e.touches.length === 0) {
-    if (
-      e.type === 'touchend' &&
-      touchState.mode === 'tap_candidate' &&
-      !touchState.tapMoved &&
-      e.changedTouches.length > 0
-    ) {
-      handleBoardTap(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+function handlePointerEnd(e) {
+  if (e.pointerType === 'mouse') {
+    if (e.button === 1 || state.isPanning) {
+      state.isPanning = false;
+      canvas.classList.remove('panning');
+    }
+    return;
+  }
+
+  if (!activeTouchPointers.has(e.pointerId)) return;
+  const lastPt = toCanvasPoint(e.clientX, e.clientY);
+  activeTouchPointers.delete(e.pointerId);
+
+  if (activeTouchPointers.size === 0) {
+    if (e.type === 'pointerup' && touchState.mode === 'tap_candidate' && !touchState.tapMoved) {
+      handleBoardTap(lastPt.x, lastPt.y);
     }
     touchState.mode = 'none';
+    touchState.pinchDist = 0;
     state.isPanning = false;
-  } else if (e.touches.length === 1 && touchState.mode === 'pinch_pan') {
-    // Keep pinch_pan mode until all fingers lift so releasing one finger does not trigger a tap
+  } else if (activeTouchPointers.size === 1 && touchState.mode === 'pinch_pan') {
+    // Wait until all fingers lift before resetting, so releasing 1 finger never places a move
     touchState.mode = 'pinch_pan';
+    touchState.pinchDist = 0;
   }
 }
 
-canvas.addEventListener('touchend', handleTouchEndOrCancel, { passive: false });
-canvas.addEventListener('touchcancel', handleTouchEndOrCancel, { passive: false });
+window.addEventListener('pointerup', handlePointerEnd);
+window.addEventListener('pointercancel', handlePointerEnd);
 
-window.addEventListener('mouseup', (e) => {
-  if (e.button === 1 || state.isPanning) {
-    state.isPanning = false;
-    canvas.classList.remove('panning');
-  }
-});
+// Prevent browser native pinch-zoom / scrolling while interacting with canvas
+canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
 
 // Prevent browser middle-click auto-scroll icon
 canvas.addEventListener('auxclick', (e) => {
@@ -845,7 +858,7 @@ function loop(now) {
   if (g) {
     for (const m of g.moves) {
       if (m.animProgress < 1) {
-        m.animProgress = Math.min(1, m.animProgress + dt * 4.2);
+        m.animProgress = Math.min(1, m.animProgress + dt * 3.4);
       }
     }
     if (g.finished && g.winLine) {
