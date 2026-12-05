@@ -409,12 +409,43 @@ const network = new CaroNetwork((msg) => {
 });
 
 // ============================================================================
-// Canvas Input: Click to Play, Wheel to Zoom, Middle-Mouse Drag to Pan
+// Canvas Input: Click/Tap to Play, Wheel/Pinch to Zoom, Drag/2-Finger to Pan
 // ============================================================================
 let panLastX = 0;
 let panLastY = 0;
+let suppressMouseUntil = 0;
+
+function handleBoardTap(clientX, clientY) {
+  if (!canHumanInteract()) return;
+  const cell = renderer.screenToCell(clientX, clientY, state.camera);
+  if (isCellOccupied(cell.col, cell.row)) return;
+
+  // If current game is finished (local/ai), clicking an empty cell starts the next game right there!
+  if (state.currentGame.finished) {
+    winModal.classList.add('hidden');
+    const prev = state.currentGame;
+    prev.winAnimProgress = 1;
+    prev.circleAnimProgress = 1;
+    state.games.push(prev);
+
+    state.currentGame = createGame(cell.col, cell.row);
+    state.activePlayer = 'X';
+    state.aiThinking = false;
+    updateHUD();
+  }
+
+  const playedSym = state.activePlayer;
+  if (placeMove(cell.col, cell.row, playedSym)) {
+    if (state.mode === 'ai' && !state.currentGame.finished) {
+      triggerAIMove();
+    } else if (state.mode === 'random' || state.mode === 'invite') {
+      network.sendMove(cell.col, cell.row);
+    }
+  }
+}
 
 canvas.addEventListener('mousedown', (e) => {
+  if (performance.now() < suppressMouseUntil) return;
   // Middle mouse button (1) or Space+Left click -> Pan
   if (e.button === 1 || (e.button === 0 && state.spacePressed)) {
     e.preventDefault();
@@ -428,36 +459,12 @@ canvas.addEventListener('mousedown', (e) => {
   }
 
   if (e.button === 0) {
-    if (!canHumanInteract()) return;
-    const cell = renderer.screenToCell(e.clientX, e.clientY, state.camera);
-    if (isCellOccupied(cell.col, cell.row)) return;
-
-    // If current game is finished (local/ai), clicking an empty cell starts the next game right there!
-    if (state.currentGame.finished) {
-      winModal.classList.add('hidden');
-      const prev = state.currentGame;
-      prev.winAnimProgress = 1;
-      prev.circleAnimProgress = 1;
-      state.games.push(prev);
-
-      state.currentGame = createGame(cell.col, cell.row);
-      state.activePlayer = 'X';
-      state.aiThinking = false;
-      updateHUD();
-    }
-
-    const playedSym = state.activePlayer;
-    if (placeMove(cell.col, cell.row, playedSym)) {
-      if (state.mode === 'ai' && !state.currentGame.finished) {
-        triggerAIMove();
-      } else if (state.mode === 'random' || state.mode === 'invite') {
-        network.sendMove(cell.col, cell.row);
-      }
-    }
+    handleBoardTap(e.clientX, e.clientY);
   }
 });
 
 window.addEventListener('mousemove', (e) => {
+  if (performance.now() < suppressMouseUntil) return;
   if (state.isPanning) {
     const dx = e.clientX - panLastX;
     const dy = e.clientY - panLastY;
@@ -471,6 +478,123 @@ window.addEventListener('mousemove', (e) => {
   const cell = renderer.screenToCell(e.clientX, e.clientY, state.camera);
   state.hoverCell = isCellOccupied(cell.col, cell.row) ? null : cell;
 });
+
+// Touch Controls: 1-finger tap to place mark, 2-finger pinch to zoom & drag to pan
+const touchState = {
+  mode: 'none', // 'none' | 'tap_candidate' | 'pinch_pan'
+  tapStartX: 0,
+  tapStartY: 0,
+  tapMoved: false,
+  pinchDist: 0,
+  pinchMidX: 0,
+  pinchMidY: 0,
+};
+
+function getTouchPairMetrics(t1, t2) {
+  return {
+    dist: Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY),
+    midX: (t1.clientX + t2.clientX) / 2,
+    midY: (t1.clientY + t2.clientY) / 2,
+  };
+}
+
+canvas.addEventListener(
+  'touchstart',
+  (e) => {
+    e.preventDefault();
+    suppressMouseUntil = performance.now() + 650;
+    state.hoverCell = null;
+
+    if (e.touches.length === 1 && touchState.mode === 'none') {
+      touchState.mode = 'tap_candidate';
+      touchState.tapStartX = e.touches[0].clientX;
+      touchState.tapStartY = e.touches[0].clientY;
+      touchState.tapMoved = false;
+    } else if (e.touches.length >= 2) {
+      touchState.mode = 'pinch_pan';
+      state.isPanning = true;
+      state.camera.targetX = null;
+      state.camera.targetY = null;
+      state.camera.targetZoom = null;
+      const m = getTouchPairMetrics(e.touches[0], e.touches[1]);
+      touchState.pinchDist = m.dist;
+      touchState.pinchMidX = m.midX;
+      touchState.pinchMidY = m.midY;
+    }
+  },
+  { passive: false }
+);
+
+canvas.addEventListener(
+  'touchmove',
+  (e) => {
+    e.preventDefault();
+    suppressMouseUntil = performance.now() + 650;
+
+    if (e.touches.length >= 2) {
+      const m = getTouchPairMetrics(e.touches[0], e.touches[1]);
+      if (touchState.mode !== 'pinch_pan') {
+        touchState.mode = 'pinch_pan';
+        state.isPanning = true;
+        state.camera.targetX = null;
+        state.camera.targetY = null;
+        state.camera.targetZoom = null;
+        touchState.pinchDist = m.dist;
+        touchState.pinchMidX = m.midX;
+        touchState.pinchMidY = m.midY;
+        return;
+      }
+
+      const worldBefore = renderer.screenToWorld(
+        touchState.pinchMidX,
+        touchState.pinchMidY,
+        state.camera
+      );
+      if (touchState.pinchDist > 8 && m.dist > 8) {
+        const scale = m.dist / touchState.pinchDist;
+        state.camera.zoom = Math.max(0.18, Math.min(2.6, state.camera.zoom * scale));
+      }
+      const worldAfter = renderer.screenToWorld(m.midX, m.midY, state.camera);
+      state.camera.x += worldBefore.x - worldAfter.x;
+      state.camera.y += worldBefore.y - worldAfter.y;
+      touchState.pinchDist = m.dist;
+      touchState.pinchMidX = m.midX;
+      touchState.pinchMidY = m.midY;
+      zoomLabel.textContent = `${Math.round(state.camera.zoom * 100)}%`;
+    } else if (e.touches.length === 1 && touchState.mode === 'tap_candidate') {
+      const moved = Math.hypot(
+        e.touches[0].clientX - touchState.tapStartX,
+        e.touches[0].clientY - touchState.tapStartY
+      );
+      if (moved > 12) {
+        touchState.tapMoved = true;
+      }
+    }
+  },
+  { passive: false }
+);
+
+function handleTouchEndOrCancel(e) {
+  suppressMouseUntil = performance.now() + 650;
+  if (e.touches.length === 0) {
+    if (
+      e.type === 'touchend' &&
+      touchState.mode === 'tap_candidate' &&
+      !touchState.tapMoved &&
+      e.changedTouches.length > 0
+    ) {
+      handleBoardTap(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+    }
+    touchState.mode = 'none';
+    state.isPanning = false;
+  } else if (e.touches.length === 1 && touchState.mode === 'pinch_pan') {
+    // Keep pinch_pan mode until all fingers lift so releasing one finger does not trigger a tap
+    touchState.mode = 'pinch_pan';
+  }
+}
+
+canvas.addEventListener('touchend', handleTouchEndOrCancel, { passive: false });
+canvas.addEventListener('touchcancel', handleTouchEndOrCancel, { passive: false });
 
 window.addEventListener('mouseup', (e) => {
   if (e.button === 1 || state.isPanning) {

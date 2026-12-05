@@ -31,6 +31,7 @@ html, body {
   width: 100%;
   height: 100%;
   cursor: crosshair;
+  touch-action: none;
 }
 
 #caro-canvas.panning {
@@ -542,9 +543,113 @@ html, body {
     grid-template-columns: 1fr;
   }
   .hud-top {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    gap: 4px;
     flex-wrap: wrap;
   }
+  .hud-brand {
+    padding: 4px 8px;
+    gap: 6px;
+    border-radius: 10px;
+  }
+  .brand-icon {
+    font-size: 16px;
+  }
   .hud-brand h1 {
-    font-size: 13px;
+    font-size: 12px;
+  }
+  .mode-badge {
+    font-size: 10px;
+  }
+  .hud-actions {
+    padding: 3px 5px;
+    gap: 3px;
+    border-radius: 10px;
+  }
+  .hud-actions .btn {
+    padding: 4px 7px;
+    font-size: 11px;
+    border-radius: 7px;
+  }
+  .hud-turn-card {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    padding: 3px 6px;
+    gap: 5px;
+    border-radius: 10px;
+  }
+  .player-pill {
+    padding: 3px 7px;
+    gap: 4px;
+    font-size: 11px;
+    border-radius: 7px;
+  }
+  .sym-x,
+  .sym-o {
+    font-size: 12px;
+  }
+  .score-num {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+  .online-banner {
+    top: 86px;
+    padding: 5px 10px;
+    font-size: 11px;
+    gap: 8px;
+    max-width: calc(100vw - 16px);
+  }
+  .hud-bottom {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    gap: 3px;
+    max-width: calc(100vw - 16px);
+  }
+  .camera-controls {
+    padding: 3px 8px;
+    gap: 4px;
+  }
+  .btn-icon {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+  }
+  .zoom-label {
+    font-size: 11px;
+    min-width: 36px;
+  }
+  .camera-controls .btn-sm {
+    padding: 3px 6px;
+    font-size: 11px;
+  }
+  .games-count {
+    font-size: 11px;
+  }
+  .controls-hint {
+    display: none;
+  }
+  .modal-card {
+    padding: 14px;
+    border-radius: 16px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal-header h2 {
+    font-size: 17px;
+  }
+  .mode-option {
+    padding: 10px;
+    gap: 6px;
+  }
+  .mode-icon {
+    font-size: 22px;
+  }
+  .mode-option h3 {
+    font-size: 14px;
+  }
+  .mode-option p {
+    font-size: 12px;
   }
 }

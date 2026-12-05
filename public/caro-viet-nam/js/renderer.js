@@ -619,11 +619,12 @@ export class CaroRenderer {
     const { camera, currentGame, hoverCell, activePlayer, canInteract, isPanning } = state;
     const { width, height } = this;
 
-    // Default resting positions (comfortably inside bottom-left and bottom-right so full pen & hand stay visible)
-    const restLeftX = Math.max(220, width * 0.22);
-    const restLeftY = height - 85;
-    const restRightX = Math.min(width - 220, width * 0.78);
-    const restRightY = height - 85;
+    // Default resting positions (compact on phones so pens don't cover the board)
+    const isCompact = width < 720;
+    const restLeftX = isCompact ? Math.max(44, width * 0.14) : Math.max(220, width * 0.22);
+    const restLeftY = isCompact ? height - 42 : height - 85;
+    const restRightX = isCompact ? Math.min(width - 44, width * 0.86) : Math.min(width - 220, width * 0.78);
+    const restRightY = isCompact ? height - 42 : height - 85;
 
     let leftTargetX = restLeftX;
     let leftTargetY = restLeftY;
@@ -692,7 +693,7 @@ export class CaroRenderer {
     if (!img || !img.complete || img.naturalWidth === 0) return;
 
     const { ctx } = this;
-    const drawW = 300;
+    const drawW = this.width < 720 ? Math.max(120, Math.min(180, this.width * 0.4)) : 300;
     const drawH = drawW * (365.3 / 944.0);
     const tipRatioX = 0.9895;
     const tipRatioY = 0.4058;
@@ -719,7 +720,7 @@ export class CaroRenderer {
     if (!img || !img.complete || img.naturalWidth === 0) return;
 
     const { ctx } = this;
-    const drawW = 300;
+    const drawW = this.width < 720 ? Math.max(120, Math.min(180, this.width * 0.4)) : 300;
     const drawH = drawW * (365.3 / 944.0);
     const tipRatioX = 0.0105;
     const tipRatioY = 0.4058;
