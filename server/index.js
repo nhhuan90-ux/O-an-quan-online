@@ -34,6 +34,11 @@ app.use(express.static(path.join(__dirname, '../public'), {
     if (filepath.endsWith('.glb')) {
       res.setHeader('Content-Type', 'model/gltf-binary');
     }
+    if (filepath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    }
     // Check if file is inside the assets directory
     if (filepath.replace(/\\/g, '/').includes('be-ca-thuy-sinh/assets/')) {
       if (process.env.NODE_ENV === 'production') {
