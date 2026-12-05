@@ -3868,11 +3868,6 @@ void main() {
           <div class="log-list">${o}</div>
         </div>
         <div class="hud-right-col">
-          <div class="k-panel zoom-controls" aria-label="Điều khiển phóng to thu nhỏ">
-            <button class="k-button zoom-btn" data-action="zoom-in" title="Phóng to (+)">＋</button>
-            <button class="k-button zoom-btn" data-action="zoom-out" title="Thu nhỏ (-)">－</button>
-            <button class="k-button zoom-btn" data-action="reset-cam" title="Đặt lại góc nhìn (R)">🎯</button>
-          </div>
           ${a}
         </div>
       </div>
